@@ -1,0 +1,29 @@
+{
+  "nome": "BERT_splitseed1257687752",
+  "hash": "74711add6cd511e11ef8e46050546df1",
+  "estimador": "__main__.ClassificadorBERT",
+  "parametros": {
+    "arq_checkpoint": "artefatos/checkpoint_BERT.pt",
+    "batch_size": 8,
+    "checkpoint": "google-bert/bert-base-multilingual-cased",
+    "corta_padding": true,
+    "device": "cuda",
+    "epocas": 3,
+    "lote_inferencia": 512,
+    "lr": 2e-05,
+    "maxlen": 150,
+    "n_classes": null,
+    "semente": 0,
+    "validacao": 0.1
+  },
+  "grid": [
+    {}
+  ],
+  "semente_split": 1257687752,
+  "cv": null,
+  "criada": "2026-11-28 10:29:35",
+  "concluido": true,
+  "tempo_s": 16820.636624061968,
+  "melhor_score_cv": NaN,
+  "melhores_parametros": {}
+}
