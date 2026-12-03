@@ -1,0 +1,595 @@
+<title>Você é o otimizador do SVM</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: plano de dados à esquerda (o protagonista), painel de controle do otimizador à direita; empilha no celular */
+:root {
+  --bg: #f5f6f4;
+  --surface: #ffffff;
+  --ink: #17201d;
+  --muted: #5d6965;
+  --line: #d9dfdc;
+  --pos: #2357c6;
+  --neg: #c8402f;
+  --accent: #0e7c66;
+  --accent-soft: rgba(14,124,102,0.12);
+  --band: rgba(23,32,29,0.06);
+  --pos-tint: rgba(35,87,198,0.06);
+  --neg-tint: rgba(200,64,47,0.06);
+  --warn: #a8670a;
+  --font-display: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121715;
+    --surface: #1a211e;
+    --ink: #e6ece9;
+    --muted: #96a39e;
+    --line: #2f3a36;
+    --pos: #6f9bff;
+    --neg: #ff7f6b;
+    --accent: #3fcfaa;
+    --accent-soft: rgba(63,207,170,0.15);
+    --band: rgba(230,236,233,0.07);
+    --pos-tint: rgba(111,155,255,0.07);
+    --neg-tint: rgba(255,127,107,0.07);
+    --warn: #e0a43e;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121715;
+  --surface: #1a211e;
+  --ink: #e6ece9;
+  --muted: #96a39e;
+  --line: #2f3a36;
+  --pos: #6f9bff;
+  --neg: #ff7f6b;
+  --accent: #3fcfaa;
+  --accent-soft: rgba(63,207,170,0.15);
+  --band: rgba(230,236,233,0.07);
+  --pos-tint: rgba(111,155,255,0.07);
+  --neg-tint: rgba(255,127,107,0.07);
+  --warn: #e0a43e;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px 40px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+header { display: flex; flex-direction: column; gap: 6px; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.5rem, 3vw, 2rem); letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+.lede { margin: 0; color: var(--muted); max-width: 72ch; }
+.lede b { color: var(--ink); font-weight: 600; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.datasets { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.datasets .lbl { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-right: 4px; }
+.chip {
+  font: inherit; font-size: 14px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  border-radius: 999px; padding: 6px 14px;
+}
+.chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.chip:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+
+.plane { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.plane svg { width: 100%; height: auto; display: block; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend svg { width: 22px; height: 12px; }
+
+.panel { display: flex; flex-direction: column; gap: 16px; }
+.block { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.block h2 { margin: 0; font-family: var(--font-display); font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+
+.knob { display: flex; flex-direction: column; gap: 6px; }
+.knob .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.knob label { font-weight: 600; }
+.knob .val { font-family: var(--font-mono); font-size: 1.6rem; font-weight: 500; color: var(--accent); font-variant-numeric: tabular-nums; }
+.knob .val.small { font-size: 1.1rem; }
+input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
+
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0; }
+.stats div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.stats dt { font-size: 12px; color: var(--muted); }
+.stats dd { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 1rem; overflow-wrap: anywhere; }
+.stats dd.big { font-size: 1.25rem; }
+.note { font-size: 13px; color: var(--muted); margin: 0; }
+.note.warn { color: var(--warn); }
+
+.score { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pill { font-size: 13px; font-weight: 600; border-radius: 999px; padding: 3px 10px; border: 1px solid currentColor; }
+.pill.ok { color: var(--accent); }
+.pill.off { color: var(--warn); }
+.btn { font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; border-radius: 8px; padding: 7px 14px; border: 1px solid var(--accent); background: var(--accent); color: var(--surface); }
+.btn.ghost { background: transparent; color: var(--accent); }
+
+.chart svg { width: 100%; height: auto; display: block; }
+.refs { width: 100%; border-collapse: collapse; font-size: 13px; }
+.refs th, .refs td { text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--line); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.refs th { font-family: var(--font-body); font-weight: 600; color: var(--muted); font-size: 12px; }
+.refs th:first-child, .refs td:first-child { text-align: left; }
+.refs tr.go { cursor: pointer; }
+.refs tr.go:hover td { background: var(--accent-soft); }
+.tablewrap { overflow-x: auto; }
+
+.explain { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 28px; }
+.explain h3 { margin: 0 0 4px; font-size: 15px; font-family: var(--font-display); }
+.explain p { margin: 0; color: var(--muted); font-size: 14px; }
+.explain p b { color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Você é o otimizador do SVM</h1>
+    <p class="lede">Escolha o tamanho de <b>‖w‖</b>. Para esse tamanho, a página encontra a direção de <b>w</b> e o <b>b</b> que minimizam a soma das folgas <b>Σξ</b>. Isso é exatamente o que o SVM faz, só que aqui você decide o tamanho de ‖w‖ em vez do C. A margem de cada lado vale <b>1/‖w‖</b>.</p>
+  </header>
+
+  <div class="datasets" role="group" aria-label="Conjunto de dados">
+    <span class="lbl">Dados</span>
+    <button class="chip" id="ds-blobs" aria-pressed="true">aula_svm2 · make_blobs (100 pontos, sobrepostos)</button>
+    <button class="chip" id="ds-livro" aria-pressed="false">aula_svm · exemplo do livro (14 pontos, separáveis)</button>
+  </div>
+
+  <div class="grid">
+    <div class="plane">
+      <svg id="plot" viewBox="0 0 600 540" role="img" aria-label="Pontos de treino, hiperplano e margens"></svg>
+      <div class="legend">
+        <span><svg viewBox="0 0 22 12"><rect x="6" y="1" width="10" height="10" fill="var(--pos)"/></svg>rótulo +1</span>
+        <span><svg viewBox="0 0 22 12"><polygon points="11,1 17,11 5,11" fill="var(--neg)"/></svg>rótulo −1</span>
+        <span><svg viewBox="0 0 22 12"><line x1="0" y1="6" x2="22" y2="6" stroke="var(--ink)" stroke-width="2.5"/></svg>hiperplano w·x+b = 0</span>
+        <span><svg viewBox="0 0 22 12"><line x1="0" y1="6" x2="22" y2="6" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3"/></svg>margens w·x+b = ±1</span>
+        <span><svg viewBox="0 0 22 12"><circle cx="11" cy="6" r="5" fill="none" stroke="var(--accent)" stroke-width="2"/></svg>vetor de suporte</span>
+        <span><svg viewBox="0 0 22 12"><line x1="2" y1="6" x2="20" y2="6" stroke="var(--warn)" stroke-width="2"/></svg>folga ξ (até a sua margem)</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <section class="block">
+        <h2>Sua jogada</h2>
+        <div class="knob">
+          <div class="top"><label for="rslider">Tamanho do vetor ‖w‖</label><span class="val" id="rval">0.300</span></div>
+          <input type="range" id="rslider" min="0" max="1000" value="300" step="1">
+        </div>
+        <dl class="stats">
+          <div><dt>margem de cada lado, 1/‖w‖</dt><dd class="big" id="s-margin">–</dd></div>
+          <div><dt>soma das folgas Σξ</dt><dd class="big" id="s-xi">–</dd></div>
+          <div><dt>erros de treino (ξ &gt; 1)</dt><dd id="s-err">–</dd></div>
+          <div><dt>vetores de suporte (ξ &gt; 0 ou na margem)</dt><dd id="s-sv">–</dd></div>
+          <div><dt>w = (w₁, w₂)</dt><dd id="s-w">–</dd></div>
+          <div><dt>b</dt><dd id="s-b">–</dd></div>
+        </dl>
+        <div class="stats" style="grid-template-columns:1fr">
+          <div><dt>C que levaria o SVM a escolher exatamente este ‖w‖</dt><dd class="big" id="s-ceq">–</dd></div>
+        </div>
+        <p class="note" id="ceq-note"></p>
+      </section>
+
+      <section class="block chart">
+        <h2>O objetivo que o SVM minimiza</h2>
+        <div class="knob">
+          <div class="top"><label for="cslider">C</label><span class="val small" id="cval">0.01</span></div>
+          <input type="range" id="cslider" min="-3" max="2" value="-2" step="0.01">
+        </div>
+        <svg id="chart" viewBox="0 0 380 230" role="img" aria-label="Curvas do objetivo em função de ‖w‖"></svg>
+        <div class="score">
+          <span class="pill" id="pill">–</span>
+          <span class="note" id="score-text"></span>
+          <button class="btn" id="goto">Ir ao mínimo</button>
+        </div>
+      </section>
+
+      <section class="block">
+        <h2>Conferência com sklearn.svm.SVC(kernel="linear")</h2>
+        <div class="tablewrap">
+          <table class="refs" id="refs"><thead><tr><th>C</th><th>‖w‖ sklearn</th><th>Σξ sklearn</th><th>‖w‖ desta página</th></tr></thead><tbody></tbody></table>
+        </div>
+        <p class="note">Clique numa linha para usar aquele C e pular para o mínimo.</p>
+      </section>
+    </div>
+  </div>
+
+  <section class="explain">
+    <div><h3>‖w‖ pequeno, C pequeno</h3><p>A margem 1/‖w‖ fica <b>larga</b>. Muitos pontos caem dentro dela e pagam folga, mas o SVM aceita, porque cada folga custa pouco. A fronteira depende de muitos pontos ao mesmo tempo e não reage a nenhum deles em particular. Esse é o lado do <b>subajuste</b>.</p></div>
+    <div><h3>‖w‖ grande, C grande</h3><p>A margem fica <b>estreita</b> e quase nenhum ponto paga folga. A fronteira passa a ser definida por poucos pontos colados nela, inclusive ruído. É o lado do <b>sobreajuste</b>. Ao passar de um certo ‖w‖, Σξ para de cair: nenhum C escolheria esses valores.</p></div>
+    <div><h3>Como a página resolve</h3><p>Com ‖w‖ fixo, w = ‖w‖·(cos θ, sen θ). Para cada θ, Σξ é convexa e linear por partes em b, e o mínimo exato está entre dois pontos de quebra ordenados. A página varre θ e refina a melhor direção. O C equivalente vem da condição de otimalidade C = ‖w‖ / (−dΣξ*/d‖w‖).</p></div>
+  </section>
+</div>
+
+<script id="solver">
+function makeSolver(pts) {
+  const n = pts.length;
+  const xs = new Float64Array(n), ys = new Float64Array(n), ls = new Float64Array(n);
+  let P = 0;
+  pts.forEach((p, i) => { xs[i] = p[0]; ys[i] = p[1]; ls[i] = p[2]; if (p[2] > 0) P++; });
+  const bp = new Float64Array(n);
+
+  function evalTheta(r, th) {
+    const c = Math.cos(th) * r, s = Math.sin(th) * r;
+    for (let i = 0; i < n; i++) {
+      const si = c * xs[i] + s * ys[i];
+      bp[i] = ls[i] > 0 ? 1 - si : -1 - si;
+    }
+    const sorted = Float64Array.from(bp).sort();
+    let b;
+    if (P === 0) b = sorted[0] - 1;
+    else if (P === n) b = sorted[n - 1] + 1;
+    else b = 0.5 * (sorted[P - 1] + sorted[P]);
+    let H = 0, m = Infinity;
+    for (let i = 0; i < n; i++) {
+      const f = ls[i] * (c * xs[i] + s * ys[i] + b);
+      if (f < 1) H += 1 - f;
+      if (f < m) m = f;
+    }
+    return { th, b, H, m };
+  }
+
+  function better(a, best) {
+    if (!best) return true;
+    if (a.H < best.H - 1e-9) return true;
+    if (Math.abs(a.H - best.H) <= 1e-9 && a.m > best.m + 1e-12) return true;
+    return false;
+  }
+
+  function solve(r, nTheta = 360) {
+    let best = null;
+    for (let k = 0; k < nTheta; k++) {
+      const e = evalTheta(r, (2 * Math.PI * k) / nTheta);
+      if (better(e, best)) best = e;
+    }
+    let span = (2 * Math.PI) / nTheta;
+    for (let pass = 0; pass < 3; pass++) {
+      const center = best.th, steps = 40;
+      for (let k = -steps; k <= steps; k++) {
+        const e = evalTheta(r, center + (span * k) / steps);
+        if (better(e, best)) best = e;
+      }
+      span /= steps / 2;
+    }
+    const c = Math.cos(best.th) * r, s = Math.sin(best.th) * r;
+    let err = 0, sv = 0;
+    for (let i = 0; i < n; i++) {
+      const f = ls[i] * (c * xs[i] + s * ys[i] + best.b);
+      if (f < 0) err++;
+      if (f <= 1 + 1e-6) sv++;
+    }
+    return { r, th: best.th, b: best.b, H: best.H, w1: c, w2: s, err, sv };
+  }
+
+  function Hstar(r) { return solve(r, 180).H; }
+
+  function ceq(r) {
+    const d = Math.max(1e-4, r * 0.01);
+    const lo = Math.max(1e-4, r - d), hi = r + d;
+    const slope = (Hstar(hi) - Hstar(lo)) / (hi - lo);
+    if (-slope <= 1e-6 * Math.max(1, pts.length)) return Infinity;
+    return r / -slope;
+  }
+
+  return { solve, Hstar, ceq, n };
+}
+if (typeof module !== "undefined") module.exports = { makeSolver };
+</script>
+
+<script>
+const DATA = {
+  blobs: {
+    pts: [[-1.0827,8.8719,-1],[7.4636,-1.2175,1],[-0.4586,2.6295,1],[8.2799,-2.252,1],[1.296,9.9979,-1],[2.4118,2.3217,-1],[-1.0313,3.5753,-1],[3.4957,2.4641,1],[-1.817,3.3782,1],[-1.8124,7.4931,-1],[4.118,7.4307,1],[5.8555,4.5678,-1],[6.2256,4.3359,1],[3.7524,7.1593,1],[2.6296,-0.6045,1],[2.0953,7.2672,-1],[9.1455,4.5839,1],[4.2077,5.0941,-1],[-5.3228,6.038,-1],[-1.2937,4.1864,-1],[2.0114,10.2391,-1],[1.7876,5.7379,-1],[0.9938,7.1413,-1],[3.1626,1.7075,1],[-1.8656,4.85,-1],[3.6057,4.1317,1],[3.2559,4.5482,1],[-1.8648,3.0336,-1],[2.1296,5.1146,-1],[1.7462,-2.4813,1],[-0.6183,3.0749,-1],[4.2353,2.1507,1],[1.4029,-1.754,1],[8.1536,5.05,1],[-1.0237,2.2496,-1],[5.9856,-0.4536,1],[1.2245,4.1562,1],[6.5786,2.2655,1],[-4.4483,3.5461,-1],[0.7301,6.004,-1],[4.7788,4.078,1],[-0.4055,12.2701,-1],[1.686,0.8137,1],[5.5722,6.3111,-1],[2.5617,-4.1361,1],[7.4001,-1.7214,1],[4.0152,9.1869,-1],[8.0171,3.9204,1],[11.0867,7.0082,1],[-2.4617,5.0194,-1],[-7.8635,4.8457,-1],[0.5927,8.6446,-1],[7.6083,-0.2523,1],[-7.9126,2.2789,-1],[1.6528,3.953,-1],[1.6113,0.2673,-1],[1.6711,8.5423,1],[-0.3076,8.9115,-1],[4.7319,2.3166,-1],[-0.5782,5.8267,-1],[7.8703,4.8025,1],[-1.396,6.328,-1],[3.4951,8.1459,-1],[1.2216,2.2519,1],[1.9081,0.4623,1],[2.2131,-1.1343,1],[7.3392,0.5566,1],[2.4388,-3.1008,1],[1.8497,0.9365,1],[7.8395,1.9719,1],[4.3921,3.4393,1],[-2.002,-0.9041,-1],[2.5371,5.2924,1],[6.8959,2.124,1],[7.718,4.5031,1],[6.1124,2.4015,1],[3.2218,1.5845,1],[4.5947,-1.7601,1],[-3.5288,3.5085,-1],[7.0794,0.0283,1],[2.7604,2.659,1],[-8.2764,4.3403,-1],[-1.0456,5.3473,-1],[-1.3775,3.8905,-1],[0.2102,7.5634,-1],[2.5852,3.27,1],[0.0356,2.1388,-1],[1.7149,4.9948,-1],[0.5298,0.0578,-1],[1.876,-3.3751,1],[2.8781,5.1586,-1],[-1.3909,-1.2566,-1],[4.7119,-2.3176,1],[3.1728,3.0597,-1],[1.5434,5.204,-1],[9.6358,-0.3006,1],[2.8582,6.1603,-1],[-0.144,12.3843,-1],[0.9809,4.1494,1],[5.1847,-0.0733,-1]],
+    rmin: 0.01, rmax: 1.2, r0: 0.25, c0: -2,
+    refs: [[0.001,0.1715,56.58],[0.01,0.3134,44.18],[0.1,0.4414,42.19],[1,0.4636,42.10],[10,0.4637,42.10],[100,0.4639,42.10]]
+  },
+  livro: {
+    pts: [[3.5,4.25,1],[4,3,1],[4,4,1],[4.5,1.75,1],[4.9,4.5,1],[5,4,1],[5.5,2.5,1],[5.5,3.5,1],[0.5,1.5,-1],[1,2.5,-1],[1.25,0.5,-1],[1.5,1.5,-1],[2,2,-1],[2.5,0.75,-1]],
+    rmin: 0.02, rmax: 2.0, r0: 0.5, c0: -1,
+    refs: [[0.01,0.2075,7.694],[0.1,0.6587,1.058],[1,0.8975,0.001],[10,0.8975,0.001],[100,0.8975,0.001]]
+  }
+};
+
+const $ = (id) => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const fmt = (v, d = 3) => (Number.isFinite(v) ? v.toFixed(d) : "∞");
+const fmtC = (c) => {
+  if (!Number.isFinite(c)) return "∞";
+  if (c >= 100) return c.toFixed(0);
+  if (c >= 1) return c.toFixed(2);
+  return c.toPrecision(3);
+};
+
+let ds, solver, curve, view, shown, target, dsKey = "blobs";
+
+const W = 600, Hh = 540, PAD = 34;
+function buildView(pts) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+  const mx = (x1 - x0) * 0.08 + 0.3, my = (y1 - y0) * 0.08 + 0.3;
+  x0 -= mx; x1 += mx; y0 -= my; y1 += my;
+  const sx = (W - 2 * PAD) / (x1 - x0), sy = (Hh - 2 * PAD) / (y1 - y0);
+  const s = Math.min(sx, sy);
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const hx = (W - 2 * PAD) / s / 2, hy = (Hh - 2 * PAD) / s / 2;
+  return { s, x0: cx - hx, x1: cx + hx, y0: cy - hy, y1: cy + hy,
+    X: (x) => PAD + (x - (cx - hx)) * s, Y: (y) => Hh - PAD - (y - (cy - hy)) * s };
+}
+
+let gStatic, gDyn;
+function drawStatic() {
+  const svg = $("plot");
+  svg.innerHTML = "";
+  const defs = el("defs", {}, svg);
+  const cp = el("clipPath", { id: "clip" }, defs);
+  el("rect", { x: PAD, y: PAD, width: W - 2 * PAD, height: Hh - 2 * PAD }, cp);
+  el("rect", { x: PAD, y: PAD, width: W - 2 * PAD, height: Hh - 2 * PAD, fill: "var(--surface)", stroke: "var(--line)" }, svg);
+  const ticks = el("g", { "font-size": 11, fill: "var(--muted)", "font-family": "var(--font-mono)" }, svg);
+  const step = niceStep((view.x1 - view.x0) / 8);
+  for (let t = Math.ceil(view.x0 / step) * step; t <= view.x1; t += step) {
+    const x = view.X(t);
+    el("line", { x1: x, x2: x, y1: PAD, y2: Hh - PAD, stroke: "var(--line)", "stroke-width": 0.6 }, ticks);
+    el("text", { x, y: Hh - PAD + 15, "text-anchor": "middle" }, ticks).textContent = +t.toFixed(2);
+  }
+  for (let t = Math.ceil(view.y0 / step) * step; t <= view.y1; t += step) {
+    const y = view.Y(t);
+    el("line", { x1: PAD, x2: W - PAD, y1: y, y2: y, stroke: "var(--line)", "stroke-width": 0.6 }, ticks);
+    el("text", { x: PAD - 6, y: y + 4, "text-anchor": "end" }, ticks).textContent = +t.toFixed(2);
+  }
+  el("text", { x: W - PAD, y: Hh - 6, "text-anchor": "end", "font-size": 12, fill: "var(--muted)" }, svg).textContent = "u₁";
+  el("text", { x: 8, y: PAD - 10, "font-size": 12, fill: "var(--muted)" }, svg).textContent = "u₂";
+  gDyn = el("g", { "clip-path": "url(#clip)" }, svg);
+  gStatic = el("g", {}, svg);
+}
+function niceStep(raw) {
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const m = raw / p;
+  return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p;
+}
+
+function drawDynamic(sol) {
+  gDyn.innerHTML = "";
+  gStatic.innerHTML = "";
+  const r = sol.r, c = Math.cos(sol.th), s = Math.sin(sol.th), b = sol.b;
+  const L = Math.hypot(view.x1 - view.x0, view.y1 - view.y0) * 2;
+  const mid = { x: (view.x0 + view.x1) / 2, y: (view.y0 + view.y1) / 2 };
+  const lineAt = (k) => {
+    const d = (k - b) / r;
+    const t = (mid.x * -s + mid.y * c);
+    const px = d * c + t * -s, py = d * s + t * c;
+    return [[px - L * -s, py - L * c], [px + L * -s, py + L * c]];
+  };
+  const poly = (a, bb, col) => {
+    const pts = [a[0], a[1], bb[1], bb[0]].map((p) => `${view.X(p[0])},${view.Y(p[1])}`).join(" ");
+    el("polygon", { points: pts, fill: col }, gDyn);
+  };
+  const far = 1e3;
+  poly(lineAt(0), lineAt(far * r), "var(--pos-tint)");
+  poly(lineAt(0), lineAt(-far * r), "var(--neg-tint)");
+  poly(lineAt(1), lineAt(-1), "var(--band)");
+  const draw = (k, attrs) => {
+    const [p, q] = lineAt(k);
+    el("line", Object.assign({ x1: view.X(p[0]), y1: view.Y(p[1]), x2: view.X(q[0]), y2: view.Y(q[1]), stroke: "var(--ink)" }, attrs), gDyn);
+  };
+  draw(1, { "stroke-width": 1.5, "stroke-dasharray": "6 5" });
+  draw(-1, { "stroke-width": 1.5, "stroke-dasharray": "6 5" });
+  draw(0, { "stroke-width": 2.5 });
+
+  const w1 = c * r, w2 = s * r;
+  for (const p of ds.pts) {
+    const f = w1 * p[0] + w2 * p[1] + b;
+    const yf = p[2] * f;
+    if (yf < 1 - 1e-6) {
+      const delta = (p[2] - f) / r;
+      el("line", { x1: view.X(p[0]), y1: view.Y(p[1]), x2: view.X(p[0] + delta * c), y2: view.Y(p[1] + delta * s), stroke: "var(--warn)", "stroke-width": 1.6, opacity: 0.85 }, gDyn);
+    }
+  }
+  const sz = ds.pts.length > 40 ? 5 : 7;
+  for (const p of ds.pts) {
+    const X = view.X(p[0]), Y = view.Y(p[1]);
+    const yf = p[2] * (w1 * p[0] + w2 * p[1] + b);
+    if (yf <= 1 + 1e-6) el("circle", { cx: X, cy: Y, r: sz + 5, fill: "none", stroke: "var(--accent)", "stroke-width": 1.8 }, gStatic);
+    if (p[2] > 0) el("rect", { x: X - sz, y: Y - sz, width: 2 * sz, height: 2 * sz, fill: "var(--pos)", stroke: "var(--surface)", "stroke-width": 1 }, gStatic);
+    else el("polygon", { points: `${X},${Y - sz * 1.2} ${X + sz * 1.1},${Y + sz * 0.9} ${X - sz * 1.1},${Y + sz * 0.9}`, fill: "var(--neg)", stroke: "var(--surface)", "stroke-width": 1 }, gStatic);
+  }
+  const ax = view.X(mid.x), ay = view.Y(mid.y);
+  const d0 = (-b) / r, t0 = mid.x * -s + mid.y * c;
+  const ox = d0 * c + t0 * -s, oy = d0 * s + t0 * c;
+  const marg = 1 / r;
+  const X0 = view.X(ox), Y0 = view.Y(oy), X1 = view.X(ox + marg * c), Y1 = view.Y(oy + marg * s);
+  if (X0 > PAD && X0 < W - PAD && Y0 > PAD && Y0 < Hh - PAD) {
+    el("line", { x1: X0, y1: Y0, x2: X1, y2: Y1, stroke: "var(--accent)", "stroke-width": 2.5, "marker-end": "" }, gStatic);
+    el("circle", { cx: X1, cy: Y1, r: 3.5, fill: "var(--accent)" }, gStatic);
+    const tx = el("text", { x: (X0 + X1) / 2 + 8 * -s, y: (Y0 + Y1) / 2 - 8 * c, fill: "var(--accent)", "font-size": 12, "font-weight": 600, "font-family": "var(--font-mono)" }, gStatic);
+    tx.textContent = "1/‖w‖";
+  }
+}
+
+function sliderToR(v) {
+  const t = v / 1000;
+  return ds.rmin * Math.pow(ds.rmax / ds.rmin, t);
+}
+function rToSlider(r) {
+  return Math.round((1000 * Math.log(r / ds.rmin)) / Math.log(ds.rmax / ds.rmin));
+}
+function currentC() { return Math.pow(10, +$("cslider").value); }
+
+function buildCurve() {
+  const N = 140, rs = [], Hs = [];
+  for (let i = 0; i <= N; i++) {
+    const r = ds.rmin * Math.pow(ds.rmax / ds.rmin, i / N);
+    rs.push(r); Hs.push(solver.Hstar(r));
+  }
+  return { rs, Hs };
+}
+
+function argminJ(C) {
+  let bi = 0, bv = Infinity;
+  curve.rs.forEach((r, i) => { const J = 0.5 * r * r + C * curve.Hs[i]; if (J < bv) { bv = J; bi = i; } });
+  let lo = curve.rs[Math.max(0, bi - 1)], hi = curve.rs[Math.min(curve.rs.length - 1, bi + 1)];
+  const J = (r) => 0.5 * r * r + C * solver.Hstar(r);
+  for (let k = 0; k < 40; k++) {
+    const a = lo + (hi - lo) * 0.382, bb = lo + (hi - lo) * 0.618;
+    if (J(a) < J(bb)) hi = bb; else lo = a;
+  }
+  const r = (lo + hi) / 2;
+  return { r, J: J(r) };
+}
+
+function drawChart(rNow, Hnow) {
+  const svg = $("chart");
+  svg.innerHTML = "";
+  const C = currentC();
+  const cw = 380, ch = 230, l = 44, rr = 12, t = 12, bt = 34;
+  const X = (r) => l + (Math.log(r / ds.rmin) / Math.log(ds.rmax / ds.rmin)) * (cw - l - rr);
+  const Js = curve.rs.map((r, i) => 0.5 * r * r + C * curve.Hs[i]);
+  const ymax = Math.max(...Js) * 1.08 || 1;
+  const Y = (v) => t + (1 - v / ymax) * (ch - t - bt);
+  el("rect", { x: l, y: t, width: cw - l - rr, height: ch - t - bt, fill: "var(--surface)", stroke: "var(--line)" }, svg);
+  const yt = niceStep(ymax / 4);
+  for (let v = 0; v <= ymax; v += yt) {
+    el("line", { x1: l, x2: cw - rr, y1: Y(v), y2: Y(v), stroke: "var(--line)", "stroke-width": 0.6 }, svg);
+    el("text", { x: l - 5, y: Y(v) + 4, "text-anchor": "end", "font-size": 10, fill: "var(--muted)", "font-family": "var(--font-mono)" }, svg).textContent = +v.toPrecision(3);
+  }
+  const lg = Math.log10;
+  for (let e = Math.floor(lg(ds.rmin)); e <= Math.ceil(lg(ds.rmax)); e++) {
+    for (const m of [1, 2, 5]) {
+      const v = m * Math.pow(10, e);
+      if (v < ds.rmin * 0.999 || v > ds.rmax * 1.001) continue;
+      el("line", { x1: X(v), x2: X(v), y1: t, y2: ch - bt, stroke: "var(--line)", "stroke-width": 0.6 }, svg);
+      el("text", { x: X(v), y: ch - bt + 13, "text-anchor": "middle", "font-size": 10, fill: "var(--muted)", "font-family": "var(--font-mono)" }, svg).textContent = +v.toPrecision(2);
+    }
+  }
+  el("text", { x: (l + cw - rr) / 2, y: ch - 4, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)" }, svg).textContent = "‖w‖ (escala log)";
+  const path = (f, attrs) => {
+    const d = curve.rs.map((r, i) => `${i ? "L" : "M"}${X(r).toFixed(1)},${Y(Math.min(f(r, i), ymax)).toFixed(1)}`).join("");
+    el("path", Object.assign({ d, fill: "none" }, attrs), svg);
+  };
+  path((r) => 0.5 * r * r, { stroke: "var(--muted)", "stroke-width": 1.5, "stroke-dasharray": "4 3" });
+  path((r, i) => C * curve.Hs[i], { stroke: "var(--warn)", "stroke-width": 1.5 });
+  path((r, i) => Js[i], { stroke: "var(--accent)", "stroke-width": 2.5 });
+
+  const best = argminJ(C);
+  el("circle", { cx: X(best.r), cy: Y(best.J), r: 4.5, fill: "var(--surface)", stroke: "var(--accent)", "stroke-width": 2 }, svg);
+  const Jnow = 0.5 * rNow * rNow + C * Hnow;
+  el("line", { x1: X(rNow), x2: X(rNow), y1: t, y2: ch - bt, stroke: "var(--ink)", "stroke-width": 1 }, svg);
+  el("circle", { cx: X(rNow), cy: Y(Math.min(Jnow, ymax)), r: 5, fill: "var(--ink)" }, svg);
+
+  const lgd = el("g", { "font-size": 10.5, "font-family": "var(--font-body)" }, svg);
+  const items = [["J = ½‖w‖² + C·Σξ", "var(--accent)", ""], ["C·Σξ*", "var(--warn)", ""], ["½‖w‖²", "var(--muted)", "4 3"]];
+  let lx = cw - rr - 8;
+  items.forEach(([txt, col, dash], k) => {
+    const yy = t + 14 + k * 14;
+    el("line", { x1: lx - 100, x2: lx - 84, y1: yy - 3, y2: yy - 3, stroke: col, "stroke-width": 2, "stroke-dasharray": dash }, lgd);
+    el("text", { x: lx - 80, y: yy, fill: "var(--ink)" }, lgd).textContent = txt;
+  });
+
+  const gap = (Jnow - best.J) / Math.max(1e-12, best.J);
+  const pill = $("pill");
+  if (gap < 0.002) { pill.textContent = "No mínimo"; pill.className = "pill ok"; $("score-text").textContent = `J = ${fmt(Jnow, 3)}. Você achou o ‖w‖ que o SVM escolhe com C = ${fmtC(C)}.`; }
+  else { pill.textContent = `+${(gap * 100).toFixed(1)}% acima`; pill.className = "pill off"; $("score-text").textContent = `Seu J = ${fmt(Jnow, 3)}; o mínimo é ${fmt(best.J, 3)} em ‖w‖ = ${fmt(best.r, 3)}.`; }
+  return best;
+}
+
+let raf = null;
+function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
+function animate() {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const k = reduce ? 1 : 0.22;
+  shown.th += angDiff(shown.th, target.th) * k;
+  shown.b += (target.b - shown.b) * k;
+  shown.r += (target.r - shown.r) * k;
+  drawDynamic(shown);
+  const done = Math.abs(angDiff(shown.th, target.th)) < 1e-4 && Math.abs(shown.b - target.b) < 1e-4 && Math.abs(shown.r - target.r) < 1e-5;
+  if (done) { shown = Object.assign({}, target); drawDynamic(shown); raf = null; }
+  else raf = requestAnimationFrame(animate);
+}
+
+function update() {
+  const r = sliderToR(+$("rslider").value);
+  const sol = solver.solve(r);
+  target = sol;
+  if (!shown) { shown = Object.assign({}, sol); drawDynamic(shown); }
+  else if (!raf) raf = requestAnimationFrame(animate);
+
+  $("rval").textContent = fmt(r, 3);
+  $("s-margin").textContent = fmt(1 / r, 3);
+  $("s-xi").textContent = fmt(sol.H, 2);
+  $("s-err").textContent = `${sol.err} de ${solver.n}`;
+  $("s-sv").textContent = `${sol.sv} de ${solver.n}`;
+  $("s-w").textContent = `(${fmt(sol.w1, 3)}, ${fmt(sol.w2, 3)})`;
+  $("s-b").textContent = fmt(sol.b, 3);
+  const ce = solver.ceq(r);
+  $("s-ceq").textContent = Number.isFinite(ce) ? `C ≈ ${fmtC(ce)}` : "nenhum";
+  const note = $("ceq-note");
+  if (Number.isFinite(ce)) { note.textContent = "Quanto maior o ‖w‖ que você escolhe, maior o C correspondente."; note.className = "note"; }
+  else { note.textContent = "Daqui para cima, aumentar ‖w‖ não reduz mais Σξ. Só estreita a margem, então nenhum valor de C levaria o SVM até aqui."; note.className = "note warn"; }
+  drawChart(r, sol.H);
+}
+
+function fillRefs() {
+  const tb = $("refs").querySelector("tbody");
+  tb.innerHTML = "";
+  for (const [C, rn, xi] of ds.refs) {
+    const mine = argminJ(C).r;
+    const tr = document.createElement("tr");
+    tr.className = "go";
+    tr.tabIndex = 0;
+    tr.innerHTML = `<td>${C}</td><td>${rn.toFixed(4)}</td><td>${xi}</td><td>${mine.toFixed(4)}</td>`;
+    const go = () => { $("cslider").value = Math.log10(C); $("cval").textContent = fmtC(C); setR(argminJ(C).r); };
+    tr.addEventListener("click", go);
+    tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+    tb.appendChild(tr);
+  }
+}
+
+function setR(r) {
+  $("rslider").value = rToSlider(Math.min(ds.rmax, Math.max(ds.rmin, r)));
+  update();
+}
+
+function loadDataset(key) {
+  dsKey = key;
+  ds = DATA[key];
+  solver = makeSolver(ds.pts);
+  view = buildView(ds.pts);
+  curve = buildCurve();
+  shown = null;
+  if (raf) { cancelAnimationFrame(raf); raf = null; }
+  $("ds-blobs").setAttribute("aria-pressed", key === "blobs");
+  $("ds-livro").setAttribute("aria-pressed", key === "livro");
+  $("cslider").value = ds.c0;
+  $("cval").textContent = fmtC(currentC());
+  drawStatic();
+  $("rslider").value = rToSlider(ds.r0);
+  update();
+  fillRefs();
+}
+
+$("rslider").addEventListener("input", update);
+$("cslider").addEventListener("input", () => { $("cval").textContent = fmtC(currentC()); update(); });
+$("goto").addEventListener("click", () => setR(argminJ(currentC()).r));
+$("ds-blobs").addEventListener("click", () => loadDataset("blobs"));
+$("ds-livro").addEventListener("click", () => loadDataset("livro"));
+loadDataset("blobs");
+</script>
